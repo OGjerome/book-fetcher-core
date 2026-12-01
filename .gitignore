@@ -10,3 +10,6 @@ build
 # Ignore downloaded books
 *.pdf
 *.epub
+
+# macOS
+.DS_Store
