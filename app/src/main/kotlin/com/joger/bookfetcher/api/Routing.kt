@@ -1,5 +1,8 @@
 package com.joger.bookfetcher.api
 
+import com.joger.bookfetcher.conversion.ConversionException
+import com.joger.bookfetcher.conversion.DocToEpubConverter
+import com.joger.bookfetcher.model.BookFormat
 import com.joger.bookfetcher.model.BookQuery
 import com.joger.bookfetcher.service.BookService
 import io.ktor.http.ContentType
@@ -8,6 +11,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
+import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondBytesWriter
 import io.ktor.server.routing.get
 import io.ktor.server.routing.route
@@ -18,13 +22,15 @@ import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.ResponseBody
 import org.slf4j.LoggerFactory
 import java.io.IOException
 import java.net.URLEncoder
 
 fun Application.configureRouting(
     bookService: BookService = BookService(),
-    httpClient: OkHttpClient = OkHttpClient.Builder().followRedirects(true).build()
+    httpClient: OkHttpClient = OkHttpClient.Builder().followRedirects(true).build(),
+    docToEpubConverter: DocToEpubConverter = DocToEpubConverter()
 ) {
     val logger = LoggerFactory.getLogger("BookFetcherRouting")
 
@@ -102,6 +108,20 @@ fun Application.configureRouting(
                     return@get
                 }
 
+                val formatParam = call.request.queryParameters["format"]
+                val requestedFormat = formatParam?.let { value ->
+                    BookFormat.entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+                }
+                if (formatParam != null && requestedFormat == null) {
+                    call.respond(
+                        HttpStatusCode.BadRequest,
+                        mapOf("error" to "Unknown 'format'. Expected one of: ${BookFormat.entries.joinToString()}.")
+                    )
+                    return@get
+                }
+                // Word 97-2003 files are converted when EPUB is asked for; any other format is passed through.
+                val convertToEpub = requestedFormat == BookFormat.EPUB && targetUrl.encodedPath.lowercase().endsWith(".doc")
+
                 val fileName = call.request.queryParameters["fileName"]
                     ?: targetUrl.pathSegments.lastOrNull().orEmpty()
 
@@ -125,6 +145,28 @@ fun Application.configureRouting(
                         HttpStatusCode.BadGateway,
                         mapOf("error" to "Upstream download failed with HTTP ${response.code}")
                     )
+                    return@get
+                }
+
+                if (convertToEpub) {
+                    val epub = try {
+                        val doc = response.use { withContext(Dispatchers.IO) { readAtMost(body, MAX_CONVERTIBLE_BYTES) } }
+                        withContext(Dispatchers.Default) {
+                            docToEpubConverter.convert(doc, targetUrl.toString(), fallbackTitle = fileName.substringBeforeLast('.'))
+                        }
+                    } catch (e: ConversionException) {
+                        logger.warn("EPUB conversion failed for {}: {}", targetUrl, e.message)
+                        call.respond(HttpStatusCode.BadGateway, mapOf("error" to "Could not convert the document to EPUB."))
+                        return@get
+                    } catch (e: IOException) {
+                        logger.warn("Download failed for {}: {}", targetUrl, e.message)
+                        call.respond(HttpStatusCode.BadGateway, mapOf("error" to "Upstream download failed."))
+                        return@get
+                    }
+
+                    val epubName = fileName.substringBeforeLast('.') + ".epub"
+                    call.response.header(HttpHeaders.ContentDisposition, attachmentContentDisposition(epubName))
+                    call.respondBytes(epub, EPUB_CONTENT_TYPE)
                     return@get
                 }
 
@@ -154,6 +196,18 @@ fun Application.configureRouting(
             }
         }
     }
+}
+
+/** Upper bound for a document downloaded into memory to be converted. */
+private const val MAX_CONVERTIBLE_BYTES = 50 * 1024 * 1024
+
+private val EPUB_CONTENT_TYPE = ContentType("application", "epub+zip")
+
+private fun readAtMost(body: ResponseBody, maxBytes: Int): ByteArray {
+    if (body.contentLength() > maxBytes) throw ConversionException("Document larger than $maxBytes bytes")
+    val bytes = body.byteStream().use { it.readNBytes(maxBytes + 1) }
+    if (bytes.size > maxBytes) throw ConversionException("Document larger than $maxBytes bytes")
+    return bytes
 }
 
 /**

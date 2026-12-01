@@ -12,12 +12,18 @@ enum class BookFormat {
     OTHER
 }
 
+/**
+ * A file that can be fetched through `/api/books/download?url={downloadUrl}&format={format}`.
+ * When [convertedFrom] is set, [downloadUrl] points to a file in that format and the API converts it
+ * to [format] on download (e.g. a Word .doc served as EPUB).
+ */
 @Serializable
 data class Downloadable(
     val format: BookFormat,
     val downloadUrl: String,
     val fileName: String? = null,
-    val fileSizeApprox: String? = null
+    val fileSizeApprox: String? = null,
+    val convertedFrom: BookFormat? = null
 )
 
 @Serializable

@@ -24,6 +24,7 @@ Ktor (Netty) REST API that searches several public-domain ebook sources and prox
 ## Gotchas
 
 - `GET /api/books/download` only proxies URLs whose host is in some provider's `downloadDomains` or a subdomain of one. A network interceptor checks this again on every redirect. A new provider must declare where its files are hosted, or its downloads get a 403. Build the `Content-Disposition` header only through `attachmentContentDisposition()`.
+- DOC→EPUB conversion (`conversion/DocToEpubConverter`) uses POI's `WordToHtmlConverter`, then rebuilds an EPUB 3 by hand. UQAC documents mark their headings with custom style names such as "Niveau 1.0" or "Titre niveau 1", not Word outline levels, so heading detection relies on style names. Check any change with the epubcheck test in `DocToEpubConverterTest`. Outside tables, POI passes `Integer.MIN_VALUE` as the table level.
 - Tests never touch the network. Inject `testutil.FakeHttp().client` into providers, pass `module(bookService, httpClient)` in route tests, and use `FakeProvider` for the service. An unexpected HTTP request in a test fails it.
 
 ## Conventions

@@ -58,8 +58,10 @@ curl "http://localhost:8080/api/books/search?q=durkheim&source=uqac"
 ```
 
 ### 4. Download a book (streaming proxy)
-* **GET** `/api/books/download?url={targetDownloadUrl}&fileName={customFileName}`
+* **GET** `/api/books/download?url={downloadUrl}&format={format}&fileName={customFileName}`
+* Pass a search result's `downloadUrl` and `format`; `fileName` is optional.
 * Streams the file with the appropriate headers (`Content-Disposition: attachment; filename=...`), which avoids CORS issues between your front-end and third-party hosts.
+* **Word to EPUB conversion:** UQAC books available as Word 97-2003 (`.doc`) also list an `EPUB` entry with `"convertedFrom": "DOC"`. Its `downloadUrl` is the `.doc` file; with `format=EPUB` the API converts it to an EPUB 3 file for e-readers (text, headings and table of contents, bold/italic, footnotes, GIF/JPEG/PNG images). Other formats are passed through unchanged. An unknown `format` gets `400`, and a document that cannot be converted gets `502`.
 * Only URLs served by a supported source are accepted (currently `archive.org`, `uqam.ca`, `uqac.ca` and their subdomains), including after redirects. Other hosts get `403`, malformed URLs `400`, and upstream failures `502`.
 
 ## Development

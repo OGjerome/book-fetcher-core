@@ -18,6 +18,8 @@ import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.io.ByteArrayInputStream
+import java.util.zip.ZipInputStream
 
 class RoutingTest {
 
@@ -102,6 +104,66 @@ class RoutingTest {
         http.on({ it.host == "archive.org" }, "missing", code = 404)
 
         val response = client.get("/api/books/download") { parameter("url", "https://archive.org/download/x/y.epub") }
+
+        assertEquals(HttpStatusCode.BadGateway, response.status)
+    }
+
+    private val sampleDoc = javaClass.getResourceAsStream("/fixtures/sample.doc")!!.readBytes()
+
+    @Test
+    fun `download converts a Word document to EPUB when EPUB is requested`() = withApp {
+        http.onBytes({ it.encodedPath.endsWith(".doc") }, sampleDoc, contentType = "application/msword")
+
+        val response = client.get("/api/books/download") {
+            parameter("url", "https://archive.org/download/x/regles.doc")
+            parameter("format", "epub")
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(ContentType.parse("application/epub+zip"), response.contentType())
+        assertEquals("attachment; filename=\"regles.epub\"", response.headers[HttpHeaders.ContentDisposition])
+        val firstEntry = ZipInputStream(ByteArrayInputStream(response.bodyAsBytes())).use { it.nextEntry?.name }
+        assertEquals("mimetype", firstEntry)
+    }
+
+    @Test
+    fun `download passes files through when no conversion is needed`() = withApp {
+        http.onBytes({ it.encodedPath.endsWith(".doc") }, sampleDoc, contentType = "application/msword")
+        http.onBytes({ it.encodedPath.endsWith(".epub") }, byteArrayOf(1, 2, 3), contentType = "application/epub+zip")
+
+        val doc = client.get("/api/books/download") {
+            parameter("url", "https://archive.org/download/x/regles.doc")
+            parameter("format", "doc")
+        }
+        val epub = client.get("/api/books/download") {
+            parameter("url", "https://archive.org/download/x/candide.epub")
+            parameter("format", "EPUB")
+        }
+
+        assertArrayEquals(sampleDoc, doc.bodyAsBytes())
+        assertArrayEquals(byteArrayOf(1, 2, 3), epub.bodyAsBytes())
+    }
+
+    @Test
+    fun `download rejects an unknown format before calling upstream`() = withApp {
+        val response = client.get("/api/books/download") {
+            parameter("url", "https://archive.org/download/x/regles.doc")
+            parameter("format", "mobi")
+        }
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        assertTrue(http.requests.isEmpty())
+    }
+
+    @Test
+    fun `download reports a failed conversion as bad gateway`() = withApp {
+        // UQAC sometimes serves an HTML error page under a .doc URL.
+        http.on({ it.encodedPath.endsWith(".doc") }, "<html>404 Not Found</html>", contentType = "text/html")
+
+        val response = client.get("/api/books/download") {
+            parameter("url", "https://archive.org/download/x/missing.doc")
+            parameter("format", "epub")
+        }
 
         assertEquals(HttpStatusCode.BadGateway, response.status)
     }

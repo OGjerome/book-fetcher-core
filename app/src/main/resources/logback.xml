@@ -10,4 +10,6 @@
     </root>
 
     <logger name="io.netty" level="WARN" />
+    <!-- POI warns about every quirk of old Word files; conversion failures are logged by the app. -->
+    <logger name="org.apache.poi" level="ERROR" />
 </configuration>

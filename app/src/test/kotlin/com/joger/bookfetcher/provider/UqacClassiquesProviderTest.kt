@@ -72,11 +72,22 @@ class UqacClassiquesProviderTest {
             listOf(
                 BookFormat.DOC to "${base}regles.doc",
                 BookFormat.PDF to "${base}regles.pdf",
-                BookFormat.RTF to "https://classiques.uqam.ca/files/regles.RTF"
+                BookFormat.RTF to "https://classiques.uqam.ca/files/regles.RTF",
+                BookFormat.EPUB to "${base}regles.doc"
             ),
             book.downloadables.map { it.format to it.downloadUrl }
         )
         assertEquals("regles.pdf", book.downloadables[1].fileName)
+    }
+
+    @Test
+    fun `offers Word 97-2003 files as EPUB converted on download`() = runBlocking {
+        val book = UqacClassiquesProvider(fake().client).search(BookQuery(author = "durkheim")).single()
+
+        val epub = book.downloadables.single { it.format == BookFormat.EPUB }
+        assertEquals(BookFormat.DOC, epub.convertedFrom)
+        assertEquals("regles.epub", epub.fileName)
+        assertTrue(book.downloadables.filter { it.format != BookFormat.EPUB }.all { it.convertedFrom == null })
     }
 
     @Test

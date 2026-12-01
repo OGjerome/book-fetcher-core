@@ -7,7 +7,10 @@ ktor = "3.1.1"
 kotlinx-serialization = "1.8.0"
 okhttp = "4.12.0"
 jsoup = "1.18.3"
+poi = "6.0.0"
+log4j = "2.26.1"
 logback = "1.5.16"
+epubcheck = "5.4.0"
 junit-jupiter = "5.11.4"
 ktlint-gradle = "14.2.0"
 ktlint-tool = "1.8.0"
@@ -27,11 +30,14 @@ logback = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
 # HTTP & Scraping & Serialization
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
+log4j-to-slf4j = { module = "org.apache.logging.log4j:log4j-to-slf4j", version.ref = "log4j" }
+poi-scratchpad = { module = "org.apache.poi:poi-scratchpad", version.ref = "poi" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 
 # Testing
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit-jupiter" }
 ktor-server-test-host = { module = "io.ktor:ktor-server-test-host", version.ref = "ktor" }
+epubcheck = { module = "org.w3c:epubcheck", version.ref = "epubcheck" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

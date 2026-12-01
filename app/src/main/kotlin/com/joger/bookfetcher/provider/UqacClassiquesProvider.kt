@@ -156,6 +156,18 @@ class UqacClassiquesProvider(
             }
         }
 
-        return results.distinctBy { it.downloadUrl }
+        // Word 97-2003 files are also offered as EPUB, converted on download (see DocToEpubConverter).
+        val converted = results
+            .filter { it.format == BookFormat.DOC && it.downloadUrl.lowercase().endsWith(".doc") }
+            .map {
+                Downloadable(
+                    format = BookFormat.EPUB,
+                    downloadUrl = it.downloadUrl,
+                    fileName = it.fileName?.substringBeforeLast('.')?.plus(".epub"),
+                    convertedFrom = BookFormat.DOC
+                )
+            }
+
+        return (results + converted).distinctBy { it.format to it.downloadUrl }
     }
 }

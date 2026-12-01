@@ -25,12 +25,17 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.jsoup)
 
+    // Word 97-2003 (.doc) reading, for DOC -> EPUB conversion
+    implementation(libs.poi.scratchpad)
+    runtimeOnly(libs.log4j.to.slf4j) // POI logs through log4j-api; route it to logback
+
     // Serialization
     implementation(libs.kotlinx.serialization.json)
 
     // Tests
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.ktor.server.test.host)
+    testImplementation(libs.epubcheck)
     testImplementation(kotlin("test"))
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
